@@ -1,8 +1,9 @@
 import { BottomTabScreenProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { CompositeScreenProps, NavigationContainer } from '@react-navigation/native';
 import { NativeStackScreenProps, createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createContext, useContext, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 type StackRoutes = { Tabs: undefined; Detail: { name: string } };
 type TabRoutes = { List: undefined; Saved: undefined };
@@ -233,21 +234,77 @@ function HomeTabs() {
   );
 }
 
+const savedStorageKey = 'fire-pokedex.saved-names';
+
+function parseSavedNames(stored: string | null): string[] {
+  if (stored === null) return [];
+  const parsed: unknown = JSON.parse(stored);
+  if (!Array.isArray(parsed) || !parsed.every((name) => typeof name === 'string')) {
+    throw new Error('Kayıt biçimi geçersiz');
+  }
+  return [...new Set(parsed as string[])];
+}
+
 export default function App() {
   const [savedNames, setSavedNames] = useState<string[]>([]);
+  const [ready, setReady] = useState(false);
+  const [restoreError, setRestoreError] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const currentNames = useRef<string[]>([]);
+  const writes = useRef(Promise.resolve());
+
+  useEffect(() => {
+    let active = true;
+    setRestoreError(false);
+
+    async function restore() {
+      try {
+        const names = parseSavedNames(await AsyncStorage.getItem(savedStorageKey));
+        if (!active) return;
+        currentNames.current = names;
+        setSavedNames(names);
+        setReady(true);
+      } catch {
+        if (active) setRestoreError(true);
+      }
+    }
+
+    void restore();
+    return () => { active = false; };
+  }, [restoreAttempt]);
 
   function toggleSaved(name: string) {
-    setSavedNames((current) => toggleSavedName(current, name));
+    const next = toggleSavedName(currentNames.current, name);
+    currentNames.current = next;
+    setSavedNames(next);
+    writes.current = writes.current
+      .then(() => AsyncStorage.setItem(savedStorageKey, JSON.stringify(next)))
+      .catch(() => Alert.alert('Kayıt saklanamadı', 'Değişiklik cihazda saklanamadı. İşlemi tekrar deneyin.'));
+  }
+
+  if (!ready) {
+    return (
+      <View style={styles.screen}>
+        {restoreError ? (
+          <View style={styles.status}>
+            <Text style={styles.body}>Kaydedilenler okunamadı.</Text>
+            <Pressable accessibilityRole="button" onPress={() => setRestoreAttempt((value) => value + 1)} style={styles.retry}>
+              <Text style={styles.retryText}>Tekrar dene</Text>
+            </Pressable>
+          </View>
+        ) : <ActivityIndicator accessibilityLabel="Kaydedilenler yükleniyor" color="#a33a18" style={styles.status} />}
+      </View>
+    );
   }
 
   return (
     <SavedContext.Provider value={{ savedNames, toggleSaved }}>
-    <NavigationContainer>
-      <Stack.Navigator>
-        <Stack.Screen name="Tabs" component={HomeTabs} options={{ headerShown: false }} />
-        <Stack.Screen name="Detail" component={DetailScreen} options={{ title: 'Detay' }} />
-      </Stack.Navigator>
-    </NavigationContainer>
+      <NavigationContainer>
+        <Stack.Navigator>
+          <Stack.Screen name="Tabs" component={HomeTabs} options={{ headerShown: false }} />
+          <Stack.Screen name="Detail" component={DetailScreen} options={{ title: 'Detay' }} />
+        </Stack.Navigator>
+      </NavigationContainer>
     </SavedContext.Provider>
   );
 }

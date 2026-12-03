@@ -263,6 +263,13 @@ function HomeTabs() {
 }
 
 const savedStorageKey = 'fire-pokedex.saved-names';
+const themeStorageKey = 'fire-pokedex.theme';
+
+function parseTheme(stored: string | null): boolean {
+  if (stored === null || stored === 'light') return false;
+  if (stored === 'dark') return true;
+  throw new Error('Tema tercihi geçersiz');
+}
 
 function parseSavedNames(stored: string | null): string[] {
   if (stored === null) return [];
@@ -284,6 +291,7 @@ export default function App() {
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const currentNames = useRef<string[]>([]);
   const writes = useRef(Promise.resolve());
+  const themeWrites = useRef(Promise.resolve());
 
   useEffect(() => {
     let active = true;
@@ -291,10 +299,16 @@ export default function App() {
 
     async function restore() {
       try {
-        const names = parseSavedNames(await AsyncStorage.getItem(savedStorageKey));
+        const [storedNames, storedTheme] = await Promise.all([
+          AsyncStorage.getItem(savedStorageKey),
+          AsyncStorage.getItem(themeStorageKey),
+        ]);
+        const names = parseSavedNames(storedNames);
+        const restoredDark = parseTheme(storedTheme);
         if (!active) return;
         currentNames.current = names;
         setSavedNames(names);
+        setDark(restoredDark);
         setReady(true);
       } catch {
         if (active) setRestoreError(true);
@@ -314,23 +328,30 @@ export default function App() {
       .catch(() => Alert.alert('Kayıt saklanamadı', 'Değişiklik cihazda saklanamadı. İşlemi tekrar deneyin.'));
   }
 
+  function changeTheme(enabled: boolean) {
+    setDark(enabled);
+    themeWrites.current = themeWrites.current
+      .then(() => AsyncStorage.setItem(themeStorageKey, enabled ? 'dark' : 'light'))
+      .catch(() => Alert.alert('Tema saklanamadı', 'Tema tercihi cihazda saklanamadı. Tekrar deneyin.'));
+  }
+
   if (!ready) {
     return (
       <View style={styles.screen}>
         {restoreError ? (
           <View style={styles.status}>
-            <Text style={styles.body}>Kaydedilenler okunamadı.</Text>
+            <Text style={styles.body}>Kayıtlar ve tema tercihi okunamadı.</Text>
             <Pressable accessibilityRole="button" onPress={() => setRestoreAttempt((value) => value + 1)} style={styles.retry}>
               <Text style={styles.retryText}>Tekrar dene</Text>
             </Pressable>
           </View>
-        ) : <ActivityIndicator accessibilityLabel="Kaydedilenler yükleniyor" color={colors.primary} style={styles.status} />}
+        ) : <ActivityIndicator accessibilityLabel="Kayıtlar ve tema yükleniyor" color={colors.primary} style={styles.status} />}
       </View>
     );
   }
 
   return (
-    <ThemeContext.Provider value={{ dark, setDark }}>
+    <ThemeContext.Provider value={{ dark, setDark: changeTheme }}>
     <SavedContext.Provider value={{ savedNames, toggleSaved }}>
       <NavigationContainer theme={theme}>
         <StatusBar style={dark ? 'light' : 'dark'} />

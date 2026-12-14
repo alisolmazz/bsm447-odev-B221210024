@@ -27,7 +27,7 @@ function ThemeSwitch() {
   const styles = useAppStyles();
   return (
     <View style={styles.themeControl}>
-      <Text style={styles.body}>Karanlık</Text>
+      <Text style={styles.themeLabel}>Karanlık</Text>
       <Switch accessibilityLabel="Karanlık tema" value={dark} onValueChange={setDark} />
     </View>
   );
@@ -255,7 +255,7 @@ function DetailScreen({ route }: NativeStackScreenProps<StackRoutes, 'Detail'>) 
 function HomeTabs() {
   const { colors } = useTheme();
   return (
-    <Tabs.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary, headerRight: () => <ThemeSwitch /> }}>
+    <Tabs.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary, tabBarIconStyle: { display: 'none' }, headerTitleStyle: { fontSize: 18 }, headerRight: () => <ThemeSwitch /> }}>
       <Tabs.Screen name="List" component={ListScreen} options={{ title: 'Liste', headerTitle: 'Ateş Pokédex' }} />
       <Tabs.Screen name="Saved" component={SavedScreen} options={{ title: 'Kaydedilenler' }} />
     </Tabs.Navigator>
@@ -355,7 +355,7 @@ export default function App() {
     <SavedContext.Provider value={{ savedNames, toggleSaved }}>
       <NavigationContainer theme={theme}>
         <StatusBar style={dark ? 'light' : 'dark'} />
-        <Stack.Navigator screenOptions={{ headerRight: () => <ThemeSwitch /> }}>
+        <Stack.Navigator screenOptions={{ headerTitleStyle: { fontSize: 18 }, headerRight: () => <ThemeSwitch /> }}>
           <Stack.Screen name="Tabs" component={HomeTabs} options={{ headerShown: false }} />
           <Stack.Screen name="Detail" component={DetailScreen} options={{ title: 'Detay' }} />
         </Stack.Navigator>
@@ -394,6 +394,7 @@ function createStyles(colors: Theme['colors']) {
   reference: { position: 'absolute', left: '66.6667%', width: 2, height: '100%', backgroundColor: colors.text },
   legend: { color: colors.text, fontSize: 12 },
   body: { color: colors.text, fontSize: 16 },
+  themeLabel: { color: colors.text, fontSize: 14 },
   themeControl: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 8 },
   });
 }
